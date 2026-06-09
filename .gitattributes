@@ -1,0 +1,15 @@
+# Normalize line endings: LF in the repo, checked out native on each OS.
+* text=auto
+
+# Scripts that must keep specific line endings
+*.bat   text eol=crlf
+gradlew text eol=lf
+
+# Binary files (never normalize / diff)
+*.jar  binary
+*.png  binary
+*.jpg  binary
+*.webp binary
+*.apk  binary
+*.keystore binary
+*.jks  binary
