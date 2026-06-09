@@ -1,0 +1,54 @@
+<resources xmlns:tools="http://schemas.android.com/tools">
+
+    <!-- Always-dark, sleek theme. -->
+    <style name="Theme.ClipboardVault" parent="Theme.Material3.Dark.NoActionBar">
+        <item name="colorPrimary">@color/nord_blue</item>
+        <item name="colorOnPrimary">#FFFFFF</item>
+        <item name="colorPrimaryContainer">@color/nord_blue_dark</item>
+        <item name="colorOnPrimaryContainer">#FFFFFF</item>
+
+        <item name="android:colorBackground">@color/bg</item>
+        <item name="colorSurface">@color/surface</item>
+        <item name="colorOnSurface">@color/text_primary</item>
+        <item name="colorSurfaceVariant">@color/surface_variant</item>
+        <item name="colorOnSurfaceVariant">@color/text_secondary</item>
+        <item name="colorOutline">@color/stroke</item>
+
+        <item name="android:windowBackground">@color/bg</item>
+        <item name="android:statusBarColor">@color/bg</item>
+        <item name="android:navigationBarColor">@color/bg</item>
+        <item name="android:windowLightStatusBar">false</item>
+
+        <item name="toolbarStyle">@style/Widget.ClipboardVault.Toolbar</item>
+    </style>
+
+    <style name="Widget.ClipboardVault.Toolbar" parent="Widget.Material3.Toolbar">
+        <item name="android:background">@color/bg</item>
+        <item name="titleTextColor">@color/text_primary</item>
+        <item name="titleTextAppearance">@style/TextAppearance.ClipboardVault.Title</item>
+    </style>
+
+    <!-- Translucent theme for the bubble's quick-paste window. -->
+    <style name="Theme.ClipboardVault.Transparent" parent="Theme.ClipboardVault">
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowContentOverlay">@null</item>
+        <item name="android:backgroundDimEnabled">false</item>
+        <item name="android:windowAnimationStyle">@android:style/Animation.Dialog</item>
+    </style>
+
+    <!-- Fully invisible, no-animation window used by SaveClipActivity: it only
+         exists for a split second to grab focus and read the clipboard. -->
+    <style name="Theme.ClipboardVault.Flash" parent="Theme.ClipboardVault.Transparent">
+        <item name="android:windowAnimationStyle">@null</item>
+        <item name="android:windowNoTitle">true</item>
+        <item name="android:windowDisablePreview">true</item>
+        <item name="android:windowNoDisplay">false</item>
+    </style>
+
+    <style name="TextAppearance.ClipboardVault.Title" parent="TextAppearance.Material3.TitleLarge">
+        <item name="android:textStyle">bold</item>
+        <item name="android:textSize">24sp</item>
+        <item name="android:textColor">@color/text_primary</item>
+    </style>
+</resources>

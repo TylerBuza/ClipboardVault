@@ -1,0 +1,13 @@
+<resources>
+    <!-- Sleek dark palette -->
+    <color name="nord_blue">#4687FF</color>
+    <color name="nord_blue_dark">#2F55E0</color>
+    <color name="bg">#0E1118</color>
+    <color name="surface">#171B26</color>
+    <color name="surface_variant">#212636</color>
+    <color name="stroke">#2A3142</color>
+    <color name="text_primary">#F4F6FA</color>
+    <color name="text_secondary">#8A93A6</color>
+    <color name="amber">#FFB74D</color>
+    <color name="success">#4CAF50</color>
+</resources>

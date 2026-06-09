@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<menu xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto">
+    <item
+        android:id="@+id/action_enable"
+        android:title="Enable always-on recording"
+        app:showAsAction="never" />
+    <item
+        android:id="@+id/action_overlay"
+        android:title="Copy popup"
+        app:showAsAction="never" />
+    <item
+        android:id="@+id/action_save_prompt"
+        android:title="Save prompt on copy"
+        app:showAsAction="never" />
+    <item
+        android:id="@+id/action_bg_help"
+        android:title="Background sync setup"
+        app:showAsAction="never" />
+    <item
+        android:id="@+id/action_clear"
+        android:title="Clear history"
+        app:showAsAction="never" />
+</menu>

@@ -1,0 +1,34 @@
+# Built application files
+/build/
+/app/build/
+**/build/
+
+# Gradle
+.gradle/
+gradle-app.setting
+!gradle-wrapper.jar
+!gradle-wrapper.properties
+
+# Local configuration (machine-specific SDK path, secrets)
+local.properties
+
+# Android Studio / IntelliJ
+.idea/
+*.iml
+.DS_Store
+captures/
+.externalNativeBuild/
+.cxx/
+
+# Logs
+*.log
+
+# Keystore / signing (never commit these)
+*.jks
+*.keystore
+
+# OS junk
+Thumbs.db
+
+# APK output copies
+*.apk

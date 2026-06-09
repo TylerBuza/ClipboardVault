@@ -1,0 +1,7 @@
+<resources>
+    <string name="app_name">Clipboard Vault : Clipboard Manager</string>
+    <string name="toolbar_title">Clipboard Vault</string>
+    <string name="accessibility_label">Clipboard Vault clipboard recorder</string>
+    <string name="accessibility_description">Allows Clipboard Vault to record items you copy so they appear in your clipboard history. Clipboard Vault does not read screen content — it only captures text you copy to the clipboard.</string>
+    <string name="widget_description">Quickly copy from your recent clipboard history.</string>
+</resources>
