@@ -3,7 +3,7 @@
     xmlns:app="http://schemas.android.com/apk/res-auto">
     <item
         android:id="@+id/action_enable"
-        android:title="Enable always-on recording"
+        android:title="@string/accessibility_optional"
         app:showAsAction="never" />
     <item
         android:id="@+id/action_overlay"
@@ -15,7 +15,7 @@
         app:showAsAction="never" />
     <item
         android:id="@+id/action_bg_help"
-        android:title="Background sync setup"
+        android:title="@string/save_options"
         app:showAsAction="never" />
     <item
         android:id="@+id/action_clear"

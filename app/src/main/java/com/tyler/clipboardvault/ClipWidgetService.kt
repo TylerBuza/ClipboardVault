@@ -33,21 +33,21 @@ private class ClipWidgetFactory(
 
     override fun getCount(): Int = items.size
 
-    override fun getViewAt(position: Int): RemoteViews {
-        val item = items[position]
+    override fun getViewAt(position: Int): RemoteViews? {
+        val item = items.getOrNull(position) ?: return null
         val views = RemoteViews(context.packageName, R.layout.widget_item)
-        views.setTextViewText(R.id.widgetItemText, item.text)
+        views.setTextViewText(R.id.widgetItemText, item.text.take(200))
         views.setViewVisibility(
             R.id.widgetItemPin,
             if (item.pinned) View.VISIBLE else View.GONE
         )
-        val fillIn = Intent().putExtra(ClipWidgetProvider.EXTRA_TEXT, item.text)
+        val fillIn = Intent().putExtra(ClipWidgetProvider.EXTRA_ID, item.id)
         views.setOnClickFillInIntent(R.id.widgetItemRoot, fillIn)
         return views
     }
 
     override fun getLoadingView(): RemoteViews? = null
     override fun getViewTypeCount(): Int = 1
-    override fun getItemId(position: Int): Long = items[position].id
+    override fun getItemId(position: Int): Long = items.getOrNull(position)?.id ?: -1
     override fun hasStableIds(): Boolean = true
 }

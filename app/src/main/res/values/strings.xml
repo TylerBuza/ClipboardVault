@@ -4,4 +4,26 @@
     <string name="accessibility_label">Clipboard Vault clipboard recorder</string>
     <string name="accessibility_description">Allows Clipboard Vault to record items you copy so they appear in your clipboard history. Clipboard Vault does not read screen content — it only captures text you copy to the clipboard.</string>
     <string name="widget_description">Quickly copy from your recent clipboard history.</string>
+    <string name="edit_clip">Edit clip</string>
+    <string name="clip_text">Clip text</string>
+    <string name="save">Save</string>
+    <string name="save_and_copy">Save &amp; copy</string>
+    <string name="clip_blank">Enter some text to save this clip.</string>
+    <string name="clip_duplicate">That text is already in your history.</string>
+    <string name="clip_unavailable">This clip is no longer available.</string>
+    <string name="clip_write_failed">Could not save your changes. Check available storage and try again.</string>
+    <string name="save_options">How to save a copy</string>
+    <string name="open_to_save">Open Clipboard Vault after copying to save the current item.</string>
+    <string name="save_help_restricted">Copy an item, then open Clipboard Vault from its icon or notification before copying anything else. If a Save popup or “Item copied” notification appears, you can tap that instead.\n\nStock Android 10 and later restrict background clipboard access. On Android 11, for example, “not a changeable permission type” is expected: ADB cannot grant this protected permission to a regular app. Accessibility and battery settings do not remove that restriction.</string>
+    <string name="save_help_legacy">Android 8 and 9 allow the recorder to save copies while it is running. You can also open Clipboard Vault after copying to save the current item.</string>
+    <string name="accessibility_optional">Optional accessibility recorder</string>
+    <string name="accessibility_limits">Can help on some devices. Stock Android still requires clipboard focus.</string>
+    <string name="popup_limits">Allow a Save popup when your device reports a copy in the background.</string>
+    <string name="empty_history">No clips yet.\nCopy something, then open Clipboard Vault.</string>
+    <string name="no_matches">No clips match your search.</string>
+    <string name="clip_saved">Saved to Clipboard Vault</string>
+    <string name="sensitive_skipped">Sensitive clip was not saved</string>
+    <string name="nothing_to_save">Nothing new to save</string>
+    <string name="image_unavailable">This image file is no longer available.</string>
+    <string name="copy_failed">Android could not copy this item to the clipboard.</string>
 </resources>

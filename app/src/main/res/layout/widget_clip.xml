@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@drawable/widget_bg"
@@ -15,12 +16,14 @@
         android:paddingHorizontal="4dp"
         android:paddingBottom="8dp">
 
+        <!-- RemoteViews inflates framework widgets in the launcher, not AppCompat. -->
         <ImageView
             android:layout_width="20dp"
             android:layout_height="20dp"
             android:contentDescription="@null"
             android:src="@drawable/ic_clipboard"
-            android:tint="@color/nord_blue" />
+            android:tint="@color/nord_blue"
+            tools:ignore="UseAppTint" />
 
         <TextView
             android:layout_width="0dp"

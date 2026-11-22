@@ -19,9 +19,8 @@ import java.util.concurrent.Executors
  * Foreground service that keeps a clipboard listener alive and shows the
  * persistent "recording" notification. On Android 9 and below this listener
  * fires in the background; on Android 10+ the background read is blocked by the
- * OS, so [ClipAccessibilityService] is what captures clips while you're in
- * other apps. This service still provides the always-running notification and
- * captures clips whenever the listener is allowed to fire.
+ * OS on stock devices. The notification opens a focused window to capture the
+ * current clipboard even when background reads are unavailable.
  */
 class ClipboardService : Service() {
 
@@ -31,18 +30,19 @@ class ClipboardService : Service() {
     private val mainHandler = Handler(Looper.getMainLooper())
     private val listener = ClipboardManager.OnPrimaryClipChangedListener {
         // Try a direct read (works when we have focus / on permissive ROMs / with
-        // the READ_CLIPBOARD_IN_BACKGROUND permission granted via ADB)...
+        // a system-granted background clipboard permission)...
         val read = ClipboardWatcher.capture(this)
         // ...and on rooted devices, pull the copy from the keyboard's history,
         // which captures it even when we're in the background.
         scheduleRootSync()
 
-        if (read) {
+        if (read != ClipboardWatcher.Result.UNAVAILABLE) {
             cancelSavePrompt()
             overlay?.hideSaveChip()
             // If we could read while no activity was foreground, this OS/ROM allows
             // background clipboard access — remember it so we stop nagging.
-            if (AppState.isInBackground() && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            if (read == ClipboardWatcher.Result.SAVED &&
+                AppState.isInBackground() && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 Prefs.setBgConfirmed(this)
             }
         } else if (!RootCapture.isRooted() &&
@@ -94,6 +94,7 @@ class ClipboardService : Service() {
         } catch (_: Exception) {
         }
         overlay?.disable()
+        mainHandler.removeCallbacksAndMessages(null)
         io.shutdownNow()
         super.onDestroy()
     }
@@ -178,8 +179,8 @@ class ClipboardService : Service() {
             PendingIntent.FLAG_IMMUTABLE
         )
         return NotificationCompat.Builder(this, CHANNEL_ID)
-            .setContentTitle("Clipboard Vault is recording")
-            .setContentText("Tap to open your clipboard history")
+            .setContentTitle(getString(R.string.toolbar_title))
+            .setContentText(getString(R.string.open_to_save))
             .setSmallIcon(R.drawable.ic_clipboard)
             .setContentIntent(pi)
             .setOngoing(true)

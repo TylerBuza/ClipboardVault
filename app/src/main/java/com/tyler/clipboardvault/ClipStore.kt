@@ -4,6 +4,7 @@ import android.content.Context
 import android.net.Uri
 import android.os.Handler
 import android.os.Looper
+import android.util.AtomicFile
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -43,33 +44,31 @@ object ClipStore {
     private fun load() {
         items.clear()
         var maxId = 0L
-        if (file.exists()) {
-            try {
-                val arr = JSONArray(file.readText())
-                for (i in 0 until arr.length()) {
-                    val o = arr.getJSONObject(i)
-                    val item = ClipItem(
-                        id = o.getLong("id"),
-                        text = o.getString("text"),
-                        timestamp = o.getLong("timestamp"),
-                        pinned = o.optBoolean("pinned", false),
-                        type = o.optString("type", ClipItem.TYPE_TEXT),
-                        imagePath = if (o.isNull("imagePath")) null else o.getString("imagePath"),
-                        sourceUri = if (o.isNull("sourceUri")) null else o.getString("sourceUri")
-                    )
-                    items.add(item)
-                    if (item.id > maxId) maxId = item.id
-                }
-            } catch (_: Exception) {
-                items.clear()
+        try {
+            val arr = JSONArray(AtomicFile(file).openRead().bufferedReader().use { it.readText() })
+            for (i in 0 until arr.length()) {
+                val o = arr.getJSONObject(i)
+                val item = ClipItem(
+                    id = o.getLong("id"),
+                    text = o.getString("text"),
+                    timestamp = o.getLong("timestamp"),
+                    pinned = o.optBoolean("pinned", false),
+                    type = o.optString("type", ClipItem.TYPE_TEXT),
+                    imagePath = if (o.isNull("imagePath")) null else o.getString("imagePath"),
+                    sourceUri = if (o.isNull("sourceUri")) null else o.getString("sourceUri")
+                )
+                items.add(item)
+                if (item.id > maxId) maxId = item.id
             }
+        } catch (_: Exception) {
+            items.clear()
         }
         idGen.set(maxId)
     }
 
     @Synchronized
-    private fun save() {
-        try {
+    private fun save(): Boolean {
+        return try {
             val arr = JSONArray()
             for (it in items) {
                 val o = JSONObject()
@@ -82,44 +81,84 @@ object ClipStore {
                 o.put("sourceUri", it.sourceUri)
                 arr.put(o)
             }
-            file.writeText(arr.toString())
+            val data = arr.toString().toByteArray(Charsets.UTF_8)
+            val atomic = AtomicFile(file)
+            val stream = atomic.startWrite()
+            try {
+                stream.write(data)
+                atomic.finishWrite(stream)
+            } catch (e: Exception) {
+                atomic.failWrite(stream)
+                throw e
+            }
+            true
         } catch (_: Exception) {
+            false
         }
     }
 
     private fun newestTimestamp(): Long = items.maxOfOrNull { it.timestamp } ?: 0L
 
+    /** Caller holds the store lock. Remove image files only after the JSON commit. */
+    private inline fun commit(change: () -> Unit): Boolean {
+        val previous = ArrayList(items)
+        change()
+        if (!save()) {
+            items.clear()
+            items.addAll(previous)
+            return false
+        }
+        val retainedImages = items.mapNotNullTo(HashSet()) { it.imagePath }
+        previous.filter { it.imagePath != null && it.imagePath !in retainedImages }.forEach(::deleteImageFile)
+        notifyListeners()
+        return true
+    }
+
+    @Synchronized
+    fun find(id: Long): ClipItem? = items.find { it.id == id }
+
+    enum class EditResult { SAVED, BLANK, DUPLICATE, UNAVAILABLE, WRITE_FAILED }
+
+    @Synchronized
+    fun editText(id: Long, text: String): EditResult {
+        val index = items.indexOfFirst { it.id == id && !it.isImage }
+        if (index < 0) return EditResult.UNAVAILABLE
+        if (text.isBlank()) return EditResult.BLANK
+        val original = items[index]
+        if (original.text == text) return EditResult.SAVED
+        if (items.any { !it.isImage && it.text == text }) return EditResult.DUPLICATE
+        return if (commit { items[index] = original.copy(text = text) }) EditResult.SAVED else EditResult.WRITE_FAILED
+    }
+
     /** Records a copied string. Duplicates move to the top instead of repeating. */
     @Synchronized
-    fun add(text: String) {
-        if (text.isBlank()) return
+    fun add(text: String): Boolean {
+        if (text.isBlank()) return false
         val existingIndex = items.indexOfFirst { !it.isImage && it.text == text }
-        if (existingIndex >= 0) {
-            // Already the most recent? Then do nothing (avoids churn from repeated reads).
-            if (items[existingIndex].timestamp == newestTimestamp()) return
-            val existing = items.removeAt(existingIndex)
-            items.add(0, existing.copy(timestamp = System.currentTimeMillis()))
-        } else {
-            items.add(0, ClipItem(idGen.incrementAndGet(), text, System.currentTimeMillis(), false))
+        if (existingIndex >= 0 && items[existingIndex].timestamp == newestTimestamp()) return true
+        return commit {
+            if (existingIndex >= 0) {
+                val existing = items.removeAt(existingIndex)
+                items.add(0, existing.copy(timestamp = System.currentTimeMillis()))
+            } else {
+                items.add(0, ClipItem(idGen.incrementAndGet(), text, System.currentTimeMillis(), false))
+            }
+            trimToSize()
         }
-        trimToSize()
-        save()
-        notifyListeners()
     }
 
     /** Records a copied image by copying its bytes into private storage. */
     @Synchronized
-    fun addImage(uri: Uri) {
-        val ctx = appContext ?: return
+    fun addImage(uri: Uri): Boolean {
+        val ctx = appContext ?: return false
         val sig = uri.toString()
         val existingIndex = items.indexOfFirst { it.isImage && it.sourceUri == sig }
         if (existingIndex >= 0) {
-            if (items[existingIndex].timestamp == newestTimestamp()) return
-            val existing = items.removeAt(existingIndex)
-            items.add(0, existing.copy(timestamp = System.currentTimeMillis()))
-            save()
-            notifyListeners()
-            return
+            if (items[existingIndex].timestamp == newestTimestamp()) return true
+            return commit {
+                val existing = items.removeAt(existingIndex)
+                items.add(0, existing.copy(timestamp = System.currentTimeMillis()))
+            }
         }
 
         val dir = File(file.parentFile, IMAGE_DIR)
@@ -129,30 +168,22 @@ object ClipStore {
         try {
             ctx.contentResolver.openInputStream(uri)?.use { input ->
                 dest.outputStream().use { out -> input.copyTo(out) }
-            } ?: run { dest.delete(); return }
+            } ?: run { dest.delete(); return false }
         } catch (e: Exception) {
             dest.delete()
-            return
+            return false
         }
         if (dest.length() == 0L) {
             dest.delete()
-            return
+            return false
         }
-        items.add(
-            0,
-            ClipItem(
-                id = id,
-                text = "Image",
-                timestamp = System.currentTimeMillis(),
-                pinned = false,
-                type = ClipItem.TYPE_IMAGE,
-                imagePath = dest.absolutePath,
-                sourceUri = sig
-            )
+        val image = ClipItem(
+            id = id, text = "Image", timestamp = System.currentTimeMillis(), pinned = false,
+            type = ClipItem.TYPE_IMAGE, imagePath = dest.absolutePath, sourceUri = sig
         )
-        trimToSize()
-        save()
-        notifyListeners()
+        val saved = commit { items.add(0, image); trimToSize() }
+        if (!saved || !items.contains(image)) dest.delete()
+        return saved
     }
 
     /** Inserts a clip imported from an external history (e.g. Gboard), preserving
@@ -161,43 +192,17 @@ object ClipStore {
     fun addImported(text: String, timestamp: Long, pinned: Boolean) {
         if (text.isBlank()) return
         if (items.any { !it.isImage && it.text == text }) return
-        items.add(0, ClipItem(idGen.incrementAndGet(), text, timestamp, pinned))
-        trimToSize()
-        save()
-        notifyListeners()
-    }
-
-    /** Inserts an image clip already saved to [file]. Skips duplicates by [sourceUri]. */
-    @Synchronized
-    fun addImportedImage(file: File, timestamp: Long, pinned: Boolean, sourceUri: String) {
-        if (items.any { it.isImage && it.sourceUri == sourceUri }) {
-            file.delete()
-            return
+        commit {
+            items.add(0, ClipItem(idGen.incrementAndGet(), text, timestamp, pinned))
+            trimToSize()
         }
-        items.add(
-            0,
-            ClipItem(
-                id = idGen.incrementAndGet(),
-                text = "Image",
-                timestamp = timestamp,
-                pinned = pinned,
-                type = ClipItem.TYPE_IMAGE,
-                imagePath = file.absolutePath,
-                sourceUri = sourceUri
-            )
-        )
-        trimToSize()
-        save()
-        notifyListeners()
     }
 
     @Synchronized
     fun delete(id: Long) {
         val index = items.indexOfFirst { it.id == id }
         if (index >= 0) {
-            deleteImageFile(items.removeAt(index))
-            save()
-            notifyListeners()
+            commit { items.removeAt(index) }
         }
     }
 
@@ -206,22 +211,17 @@ object ClipStore {
         val index = items.indexOfFirst { it.id == id }
         if (index >= 0) {
             val item = items[index]
-            items[index] = item.copy(pinned = !item.pinned)
-            save()
-            notifyListeners()
+            commit {
+                items[index] = item.copy(pinned = !item.pinned)
+                trimToSize()
+            }
         }
     }
 
     /** Clears everything except pinned clips. */
     @Synchronized
     fun clearUnpinned() {
-        val removed = items.filter { !it.pinned }
-        if (removed.isNotEmpty()) {
-            items.removeAll(removed.toHashSet())
-            removed.forEach { deleteImageFile(it) }
-            save()
-            notifyListeners()
-        }
+        if (items.any { !it.pinned }) commit { items.removeAll { !it.pinned } }
     }
 
     /** Snapshot for the UI: pinned first, then newest first. */
@@ -236,7 +236,6 @@ object ClipStore {
         if (unpinned.size > MAX_UNPINNED) {
             val toRemove = unpinned.drop(MAX_UNPINNED).toHashSet()
             items.removeAll(toRemove)
-            toRemove.forEach { deleteImageFile(it) }
         }
     }
 

@@ -47,6 +47,7 @@ class MainActivity : AppCompatActivity() {
 
         adapter = ClipAdapter(
             onCopy = { copyToClipboard(it) },
+            onEdit = { EditClipDialog.show(this, it.id) },
             onTogglePin = { ClipStore.togglePin(it.id) },
             onDelete = { confirmDelete(it) }
         )
@@ -121,6 +122,7 @@ class MainActivity : AppCompatActivity() {
             all.filter { it.text.contains(query, ignoreCase = true) }
         }
         adapter.submitList(filtered)
+        binding.emptyView.setText(if (query.isEmpty()) R.string.empty_history else R.string.no_matches)
         binding.emptyView.visibility = if (filtered.isEmpty()) View.VISIBLE else View.GONE
     }
 
@@ -166,9 +168,9 @@ class MainActivity : AppCompatActivity() {
 
         if (bgWorks) {
             val (title, sub) = when {
-                rooted -> "Root background capture is on" to
-                    "Clips are recorded in the background from your keyboard's clipboard history."
-                hasPerm -> "Background sync unlocked (ADB)" to
+                rooted -> "Root access available" to
+                    "Keyboard import requires a supported keyboard with clipboard history enabled."
+                hasPerm -> "Background clipboard access granted" to
                     "The background-clipboard permission is granted — clips save automatically."
                 osAllows -> "Background capture is on" to
                     "Android ${Build.VERSION.RELEASE} allows background clipboard access — clips save automatically."
@@ -182,8 +184,6 @@ class MainActivity : AppCompatActivity() {
         } else {
             binding.bgOnCard.visibility = View.GONE
             binding.bgInfoCard.visibility = View.VISIBLE
-            binding.bgInfoSubtitle.text =
-                "Not automatic on Android ${Build.VERSION.RELEASE}. Tap for save options & ADB setup."
         }
     }
 
@@ -255,7 +255,7 @@ class MainActivity : AppCompatActivity() {
         startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
         Toast.makeText(
             this,
-            "Find \"Clipboard Vault\" in the list and turn it on to record in the background",
+            getString(R.string.accessibility_optional),
             Toast.LENGTH_LONG
         ).show()
     }
@@ -311,31 +311,11 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun showBackgroundHelpDialog() {
-        val cmd = "adb shell pm grant $packageName android.permission.READ_CLIPBOARD_IN_BACKGROUND"
-        val message = buildString {
-            append("Android ${Build.VERSION.RELEASE} blocks apps from reading the clipboard ")
-            append("in the background, so clips can't always be saved automatically.\n\n")
-            append("Save a clip without opening the app:\n")
-            append("•  Tap the \"Item copied – tap to save\" notification\n")
-            append("•  Tap the Save popup that appears when you copy\n\n")
-            append("Automatic background sync:\n")
-            append("•  Rooted device: works automatically (reads your keyboard's clipboard history).\n")
-            append("•  No root — try granting the background permission from a computer:\n")
-            append("   1.  Enable Developer options, then USB or Wireless debugging\n")
-            append("   2.  Run:\n        $cmd\n")
-            append("   3.  Reopen this app — it will detect it automatically.\n\n")
-            append("Note: on Android 12+ the system usually blocks this command; if it ")
-            append("doesn't take effect, use the save options above.")
-        }
         AlertDialog.Builder(this)
-            .setTitle("Background sync setup")
-            .setMessage(message)
-            .setPositiveButton("OK", null)
-            .setNeutralButton("Copy command") { _, _ ->
-                val cm = getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
-                cm.setPrimaryClip(android.content.ClipData.newPlainText("adb command", cmd))
-                Toast.makeText(this, "Command copied to clipboard", Toast.LENGTH_SHORT).show()
-            }
+            .setTitle(R.string.save_options)
+            .setMessage(if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q)
+                R.string.save_help_restricted else R.string.save_help_legacy)
+            .setPositiveButton(android.R.string.ok, null)
             .show()
     }
 

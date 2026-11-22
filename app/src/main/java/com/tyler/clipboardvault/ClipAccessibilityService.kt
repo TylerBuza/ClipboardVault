@@ -6,12 +6,8 @@ import android.content.Context
 import android.view.accessibility.AccessibilityEvent
 
 /**
- * The always-on capture mechanism. Since Android 10, only the foreground app,
- * the active keyboard, or a running accessibility service may read the
- * clipboard. By registering the clipboard listener from within this enabled
- * accessibility service, Clipboard Vault can record clips even while you're using
- * other apps — the same approach used by clipboard-manager apps on the Play
- * Store.
+ * Optional listener for devices that permit background clipboard reads.
+ * An accessibility service does not override the stock Android 10+ focus check.
  *
  * This service does NOT read screen content (canRetrieveWindowContent is
  * false); it only listens for clipboard changes.

@@ -1,40 +1,43 @@
 package com.tyler.clipboardvault
 
+import android.content.ClipDescription
 import android.content.ClipboardManager
+import android.content.ContentResolver
 import android.content.Context
 
-/** Reads the current primary clip (text or image) and records it. */
 object ClipboardWatcher {
+    enum class Result { SAVED, UNCHANGED, SENSITIVE, UNAVAILABLE, NOT_SAVED }
 
-    /**
-     * Attempts to read and record the current clip.
-     * @return true if the clipboard was readable (we had focus / permission),
-     *         false if the read was denied (we're in the background) or empty.
-     */
-    fun capture(context: Context): Boolean {
-        val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-            ?: return false
-        val clip = cm.primaryClip ?: return false // denied (background) or empty
-        if (clip.itemCount == 0) return false
+    @Synchronized
+    fun capture(context: Context): Result {
+        val cm = context.getSystemService(ClipboardManager::class.java)
+        val clip = try {
+            cm.primaryClip
+        } catch (_: SecurityException) {
+            null
+        } ?: return Result.UNAVAILABLE
+        if (clip.itemCount == 0) return Result.UNAVAILABLE
+        val desc = clip.description
+        if (desc.extras?.getBoolean(ClipDescription.EXTRA_IS_SENSITIVE) == true) return Result.SENSITIVE
+        // A focused window (including a dismissed dialog) can see the same system
+        // clip many times. A fresh copy gets a fresh timestamp, even for identical text.
+        if (desc.timestamp > 0 && desc.timestamp == Prefs.lastCapture(context)) return Result.UNCHANGED
 
         ClipStore.init(context)
         val item = clip.getItemAt(0)
         val uri = item.uri
-
-        // Ignore clips we put on the clipboard ourselves (image copy-back).
-        if (uri != null && uri.authority == "${context.packageName}.fileprovider") return true
-
-        val desc = clip.description
-        val looksLikeImage = uri != null && desc != null &&
-            (0 until desc.mimeTypeCount).any { desc.getMimeType(it).startsWith("image/") }
-
-        if (looksLikeImage) {
-            ClipStore.addImage(uri!!)
-            return true
+        if (uri?.authority == "${context.packageName}.fileprovider") return Result.UNCHANGED
+        val saved = when {
+            uri?.scheme == ContentResolver.SCHEME_CONTENT && desc.hasMimeType("image/*") ->
+                ClipStore.addImage(uri)
+            else -> {
+                // Preserve link-only clips as links; do not open arbitrary files to coerce them.
+                val text = item.text?.toString() ?: uri?.toString()
+                !text.isNullOrBlank() && ClipStore.add(text)
+            }
         }
-
-        val text = item.coerceToText(context)?.toString()?.trim()
-        if (!text.isNullOrEmpty()) ClipStore.add(text)
-        return true
+        if (!saved) return Result.NOT_SAVED
+        if (desc.timestamp > 0) Prefs.setLastCapture(context, desc.timestamp)
+        return Result.SAVED
     }
 }

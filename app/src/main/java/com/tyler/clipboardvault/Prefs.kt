@@ -8,10 +8,17 @@ object Prefs {
     private const val KEY_OVERLAY = "overlay_enabled"
     private const val KEY_SAVE_PROMPT = "save_prompt_enabled"
     private const val KEY_BG_CONFIRMED = "bg_capture_confirmed"
+    private const val KEY_CLIP_TIMESTAMP = "captured_clip_timestamp"
     private const val KEY_LAST_GBOARD_TS = "last_gboard_ts"
 
     private fun prefs(context: Context) =
         context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+
+    fun lastCapture(context: Context): Long = prefs(context).getLong(KEY_CLIP_TIMESTAMP, 0)
+
+    fun setLastCapture(context: Context, timestamp: Long) {
+        prefs(context).edit().putLong(KEY_CLIP_TIMESTAMP, timestamp).apply()
+    }
 
     fun isOverlayEnabled(context: Context): Boolean =
         prefs(context).getBoolean(KEY_OVERLAY, true)

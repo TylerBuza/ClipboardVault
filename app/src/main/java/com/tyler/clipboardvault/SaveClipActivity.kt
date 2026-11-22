@@ -18,6 +18,16 @@ class SaveClipActivity : AppCompatActivity() {
 
     private var handled = false
 
+    override fun onResume() {
+        super.onResume()
+        AppState.onActivityResumed()
+    }
+
+    override fun onPause() {
+        AppState.onActivityPaused()
+        super.onPause()
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         overridePendingTransition(0, 0)
@@ -43,7 +53,11 @@ class SaveClipActivity : AppCompatActivity() {
 
         Toast.makeText(
             this,
-            if (saved) "Saved to Clipboard Vault" else "Nothing new to save",
+            when (saved) {
+                ClipboardWatcher.Result.SAVED -> R.string.clip_saved
+                ClipboardWatcher.Result.SENSITIVE -> R.string.sensitive_skipped
+                else -> R.string.nothing_to_save
+            },
             Toast.LENGTH_SHORT
         ).show()
 

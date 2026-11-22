@@ -27,7 +27,8 @@ class QuickPasteActivity : AppCompatActivity() {
         val recycler = findViewById<RecyclerView>(R.id.quickList)
         recycler.layoutManager = LinearLayoutManager(this)
         adapter = ClipAdapter(
-            onCopy = { ClipboardCopier.copy(this, it); finish() },
+            onCopy = { if (ClipboardCopier.copy(this, it)) finish() },
+            onEdit = { EditClipDialog.show(this, it.id) },
             onTogglePin = { ClipStore.togglePin(it.id) },
             onDelete = { ClipStore.delete(it.id) }
         )

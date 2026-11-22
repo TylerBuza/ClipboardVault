@@ -58,6 +58,14 @@
         </LinearLayout>
 
         <ImageButton
+            android:id="@+id/editButton"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/edit_clip"
+            android:src="@drawable/ic_edit" />
+
+        <ImageButton
             android:id="@+id/pinButton"
             android:layout_width="44dp"
             android:layout_height="44dp"

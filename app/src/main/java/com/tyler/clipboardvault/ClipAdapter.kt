@@ -11,6 +11,7 @@ import com.tyler.clipboardvault.databinding.ItemClipBinding
 
 class ClipAdapter(
     private val onCopy: (ClipItem) -> Unit,
+    private val onEdit: (ClipItem) -> Unit,
     private val onTogglePin: (ClipItem) -> Unit,
     private val onDelete: (ClipItem) -> Unit
 ) : ListAdapter<ClipItem, ClipAdapter.VH>(DIFF) {
@@ -43,6 +44,8 @@ class ClipAdapter(
             if (item.pinned) R.drawable.ic_pin_filled else R.drawable.ic_pin
         )
         holder.b.root.setOnClickListener { onCopy(item) }
+        holder.b.editButton.visibility = if (item.isImage) View.GONE else View.VISIBLE
+        holder.b.editButton.setOnClickListener { onEdit(item) }
         holder.b.pinButton.setOnClickListener { onTogglePin(item) }
         holder.b.deleteButton.setOnClickListener { onDelete(item) }
     }

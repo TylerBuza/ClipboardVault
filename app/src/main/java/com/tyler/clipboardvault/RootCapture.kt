@@ -13,7 +13,7 @@ import java.io.File
  *
  * Supported keyboards (auto-discovered): Gboard, Samsung Keyboard (Honeyboard),
  * Microsoft SwiftKey. For each, we find any "*clip*" database, then detect the
- * text / timestamp / pinned / image columns generically so schema differences
+ * text / timestamp / pinned columns generically so schema differences
  * across versions don't break it.
  */
 object RootCapture {
@@ -37,7 +37,7 @@ object RootCapture {
     private val PIN_COLS = listOf(
         "item_type", "is_pinned", "pinned", "is_fixed", "fixed", "is_locked", "locked"
     )
-    private val URI_COLS = listOf("uri", "image_uri", "image", "image_path", "file_path", "path")
+    private val dbName = Regex("[A-Za-z0-9_.-]+\\.db")
 
     @Volatile
     private var rooted: Boolean? = null
@@ -79,7 +79,7 @@ object RootCapture {
         val names = suExec("ls \"$dbDir\" 2>/dev/null")
             .lineSequence()
             .map { it.trim() }
-            .filter { it.endsWith(".db") && it.lowercase().contains("clip") }
+            .filter { dbName.matches(it) && it.contains("clip", ignoreCase = true) }
             .toList()
         for (name in names) {
             runCatching { importDb(context, "$dbDir/$name") }
@@ -103,7 +103,7 @@ object RootCapture {
                 }
                 for (table in tables) {
                     if (!table.lowercase().contains("clip")) continue
-                    runCatching { importTable(context, db, table) }
+                    runCatching { importTable(db, table) }
                 }
             }
         } finally {
@@ -111,10 +111,11 @@ object RootCapture {
         }
     }
 
-    private fun importTable(context: Context, db: SQLiteDatabase, table: String) {
+    private fun importTable(db: SQLiteDatabase, table: String) {
         // Discover this table's columns.
+        val quotedTable = "\"" + table.replace("\"", "\"\"") + "\""
         val cols = mutableListOf<String>()
-        db.rawQuery("PRAGMA table_info(\"$table\")", null).use { c ->
+        db.rawQuery("PRAGMA table_info($quotedTable)", null).use { c ->
             val nameIdx = c.getColumnIndex("name")
             while (c.moveToNext()) cols.add(c.getString(nameIdx))
         }
@@ -122,24 +123,19 @@ object RootCapture {
         val textCol = TEXT_COLS.firstNotNullOfOrNull { lower[it] } ?: return
         val tsCol = TS_COLS.firstNotNullOfOrNull { lower[it] }
         val pinCol = PIN_COLS.firstNotNullOfOrNull { lower[it] }
-        val uriCol = URI_COLS.firstNotNullOfOrNull { lower[it] }
 
-        db.rawQuery("SELECT * FROM \"$table\"", null).use { c ->
+        db.rawQuery("SELECT * FROM $quotedTable", null).use { c ->
             val ti = c.getColumnIndex(textCol)
             val tsi = tsCol?.let { c.getColumnIndex(it) } ?: -1
             val pi = pinCol?.let { c.getColumnIndex(it) } ?: -1
-            val ui = uriCol?.let { c.getColumnIndex(it) } ?: -1
             while (c.moveToNext()) {
                 val text = if (ti >= 0 && !c.isNull(ti)) c.getString(ti) else null
                 val ts = normalizeTimestamp(if (tsi >= 0 && !c.isNull(tsi)) c.getLong(tsi) else 0L)
                 val pinned = pi >= 0 && c.getInt(pi) == 1
-                val uri = if (ui >= 0 && !c.isNull(ui)) c.getString(ui) else null
+                // File paths from third-party database rows must never be read
+                // with root. Images are captured via Android's clipboard URI grant.
                 if (!text.isNullOrBlank()) {
-                    ClipStore.addImported(text.trim(), ts, pinned)
-                } else if (!uri.isNullOrBlank() && uri.startsWith("/")) {
-                    val imgDir = File(context.filesDir, "images").apply { mkdirs() }
-                    val dest = File(imgDir, "kb_${uri.hashCode()}.img")
-                    if (suCat(uri, dest)) ClipStore.addImportedImage(dest, ts, pinned, uri)
+                    ClipStore.addImported(text, ts, pinned)
                 }
             }
         }
